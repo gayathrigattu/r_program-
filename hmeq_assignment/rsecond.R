@@ -1,6 +1,8 @@
 # HMEQ Loss Data Analysis - Assignment 2
 # Gayathri Gattu
 # Grouping variable: TARGET_BAD_FLAG (0 = good loan; 1 = bad loan)
+# Per HMEQ_Dictionary.txt, TARGET_LOSS_AMT measures loss on default;
+# DEBTINC is debt-to-income ratio. REASON and JOB are categorical.
 # Run from the directory containing HMEQ_Loss.csv:
 #   Rscript rsecond.R
 # Or specify a CSV path: Rscript rsecond.R path/to/HMEQ_Loss.csv
@@ -151,7 +153,10 @@ main <- function(input_path = NULL, output_path = "HMEQ_analysis_output.pdf") {
         sprintf("%s: good n=%d, bad n=%d; median %.3f vs %.3f.", v, length(x0), length(x1), med0, med1),
         sprintf("Bad loans have %s median and %s IQR (%.3f vs %.3f).", direction, spread, iqr1, iqr0), "")
     } else {
-      comparison <- c(comparison, paste(v, ": one or both groups have no valid values."), "")
+      comparison <- c(comparison,
+        sprintf("%s: good n=%d, bad n=%d; comparison unavailable for empty group.", v, length(x0), length(x1)),
+        if (v == "TARGET_LOSS_AMT") "Loss amount applies to defaults; good-loan loss values are missing before imputation." else
+          "No median comparison is possible when an entire group is missing.", "")
     }
   }
   report("Step 2: Boxplot observations", {
@@ -180,7 +185,14 @@ main <- function(input_path = NULL, output_path = "HMEQ_analysis_output.pdf") {
     cat("Observed loan amounts:", length(loans), "\n")
     cat("Minimum:", min(loans), " Median:", median(loans), " Maximum:", max(loans), "\n")
     cat("Mean:", mean(loans), "\n")
-    cat("Compare mean and median to assess asymmetry; the density shows the overall shape.\n")
+    # The actual HMEQ loan distribution has a longer right tail.
+    if (mean(loans) > median(loans)) {
+      cat("Mean exceeds median, consistent with right skew; large loans extend the upper tail.\n")
+    } else if (mean(loans) < median(loans)) {
+      cat("Mean is below median, consistent with left skew.\n")
+    } else {
+      cat("Mean and median are equal; inspect the density for distribution shape.\n")
+    }
   })
 
   # STEP 4A: Missing target values are set to zero as requested.
@@ -240,8 +252,11 @@ main <- function(input_path = NULL, output_path = "HMEQ_analysis_output.pdf") {
     print(audit[, c("Variable", "Missing_Before", "Flag_Sum")], row.names = FALSE)
     cat("\nImputation methods:\n")
     if (nrow(audit)) for (i in seq_len(nrow(audit))) cat(audit$Variable[i], ":", audit$Method[i], "\n")
-    cat("\nSums of all M_ indicators (match original missing counts):\n")
-    print(flag_sums)
+  })
+  report("Step 4: Verification of missing indicators", {
+    cat("Sums of all M_ indicators (match original missing counts):\n")
+    print(data.frame(Indicator = names(flag_sums), Flag_Sum = unname(flag_sums)), row.names = FALSE)
+    cat("\nTotal predictor values imputed:", sum(flag_sums), "\n")
     cat("\nTotal remaining numeric missing values:",
         sum(is.na(hm[vapply(hm, is.numeric, logical(1))])), "\n")
     cat("All flags verified; original imputed predictor columns removed.\n")
