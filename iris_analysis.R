@@ -42,7 +42,8 @@ rownames(median_by_species_desc) <- NULL
 # combinations of sepal length and width, with some overlap.
 results <- capture.output({
   cat("Overall Sepal.Length statistics (cm)\n")
-  print(statistics)
+  print(data.frame(Statistic = names(statistics), Value = unname(statistics)),
+        row.names = FALSE)
   cat("\nMedian Sepal.Length by species (descending, cm)\n")
   print(median_by_species_desc, row.names = FALSE)
   cat("\nInterpretation\n")
@@ -65,8 +66,10 @@ text_page <- function(title, content, cex = 0.82) {
   plot.new()
   plot.window(xlim = c(0, 1), ylim = c(0, 1), xaxs = "i", yaxs = "i")
   text(0.03, 0.96, title, adj = c(0, 1), font = 2, cex = 1.35)
+  content <- gsub("\t", "    ", content, fixed = TRUE)
+  spacing <- min(0.045, 0.82 / max(1, length(content) - 1))
   text(rep(0.03, length(content)),
-       seq(0.90, 0.08, length.out = length(content)),
+       0.90 - (seq_along(content) - 1) * spacing,
        content, adj = c(0, 1), family = "mono", cex = cex)
 }
 
@@ -75,7 +78,7 @@ write_report <- function() {
   pdf("iris_analysis_output.pdf", width = 11, height = 8.5,
       title = "Iris Data Analysis - Gayathri Gattu", onefile = TRUE)
   on.exit(dev.off(), add = TRUE)
-  text_page("Step 1: Describe the data", description, cex = 0.74)
+  text_page("Step 1: Describe the data", description, cex = 0.90)
 
   # STEP 2: Notched, colored box-and-whisker plot.
   # Notches provide an approximate visual comparison of group medians;
@@ -122,6 +125,6 @@ write_report <- function() {
         side = 1, line = 4.2, cex = 0.85)
 
   # STEP 5: Present the computed statistics and conclusions.
-  text_page("Step 5: Summary statistics and conclusions", results)
+  text_page("Step 5: Summary statistics and conclusions", results, cex = 1.0)
 }
 write_report()
